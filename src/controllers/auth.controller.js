@@ -1,44 +1,37 @@
-import { loginService, signupService } from "../services/auth.service.js";
+import {
+  get_authenticated_session_service,
+  login_user_service,
+  register_user_service,
+} from "../services/auth.service.js";
+import async_handler from "../utils/async_handler.util.js";
+import { send_success } from "../utils/response.util.js";
 
-export const login = async (req, res) => {
-  try {
-    const user = await loginService(req.body);
+export const register_user = async_handler(async (req, res) => {
+  const result = await register_user_service(req.body);
 
-    return res.status(200).json({
-      success: true,
-      message: "Login successful.",
-      data: user,
-    });
-  } catch (error) {
-    return res.status(401).json({
-      success: false,
-      message: error.message,
-    });
-  }
-};
+  return send_success(res, {
+    status_code: 201,
+    message: "Account registered successfully.",
+    data: result,
+  });
+});
 
-export const signup = async (req, res) => {
-  try {
-    const user = await signupService(req.body);
+export const login_user = async_handler(async (req, res) => {
+  const result = await login_user_service(req.body);
 
-    return res.status(201).json({
-      success: true,
-      message: "Sign up Successful",
-      data: user,
-    });
-  } catch (error) {
-    console.error(error);
+  return send_success(res, {
+    status_code: 200,
+    message: "Login successful.",
+    data: result,
+  });
+});
 
-    if (error.code === "23505") {
-      return res.status(409).json({
-        success: false,
-        message: "Email already exists.",
-      });
-    }
+export const get_current_session = async_handler(async (req, res) => {
+  const result = await get_authenticated_session_service(req.user.id);
 
-    return res.status(500).json({
-      success: false,
-      message: "Internal Server Error.",
-    });
-  }
-};
+  return send_success(res, {
+    status_code: 200,
+    message: "Authenticated session retrieved successfully.",
+    data: result,
+  });
+});
