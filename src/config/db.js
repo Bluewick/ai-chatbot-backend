@@ -1,48 +1,64 @@
 import pg from "pg";
-import dotenv from "dotenv";
+import env_config from "./env.config.js";
 
-dotenv.config();
-
-const MODE = process.env.NODE_ENV || "development";
 const { Pool } = pg;
 
-const pool = MODE === "production"
-  ? new Pool({
-      connectionString: process.env.DATABASE_URL,
+const shared_pool_options = {
+  options: "-c search_path=public",
+  max: env_config.db.max_pool_size,
+  idleTimeoutMillis: env_config.db.idle_timeout_ms,
+  connectionTimeoutMillis: env_config.db.connection_timeout_ms,
+};
+
+const pool_options = env_config.is_production
+  ? {
+      ...shared_pool_options,
+      connectionString: env_config.db.connection_string,
       ssl: { rejectUnauthorized: false },
-    })
-  : new Pool({
-      host: process.env.DB_HOST,
-      port: process.env.DB_PORT,
-      user: process.env.DB_USER,
-      password: process.env.DB_PASSWORD,
-      database: process.env.DB_NAME,
-      max: 20,
-      idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 2000,
-    });
+    }
+  : {
+      ...shared_pool_options,
+      host: env_config.db.host,
+      port: env_config.db.port,
+      user: env_config.db.user,
+      password: env_config.db.password,
+      database: env_config.db.database,
+    };
 
-
-pool.on("connect", (client) => {
-  console.log(`Connected to PostgreSQL Database: ${client.database}`);
-});
+const pool = new Pool(pool_options);
 
 pool.on("error", (err) => {
   console.error("Unexpected error on idle PostgreSQL client:", err);
-  process.exit(-1);
-});
-
-// if (MODE === 'production') {
-pool.on("connect", (client) => {
-  client.query("SET search_path TO public");
-  console.log(`Connected to PostgreSQL Database: ${client.database}`);
-});
-// }
-
-pool.query("SELECT current_database(), current_schema()", (err, res) => {
-  if (err) console.error(err);
-  else console.log("Currently connected to:", res.rows[0]);
 });
 
 export const query = (text, params) => pool.query(text, params);
+
+export const get_db_client = () => pool.connect();
+
+export const with_transaction = async (callback) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await callback(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
+export const check_db_health = async () => {
+  const result = await pool.query(
+    "SELECT NOW() AS server_time, current_database() AS database, current_schema() AS schema"
+  );
+  return result.rows[0];
+};
+
+export const close_db_pool = async () => {
+  await pool.end();
+};
+
 export default pool;

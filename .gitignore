@@ -11,6 +11,7 @@ uploads/
 .env.development.local
 .env.test.local
 .env.production.local
+.env.example
 *.env
 
 # Debug/Logs
@@ -61,6 +62,7 @@ Thumbs.db
 # Vars to uncomment later
 db_dump/*
 db_dump
+src/db/*
 READ.md
 docs/*
 .agents/*
