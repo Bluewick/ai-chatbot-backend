@@ -4,7 +4,7 @@ import env_config from "./env.config.js";
 const { Pool } = pg;
 
 const shared_pool_options = {
-  options: "-c search_path=public",
+  // options: "-c search_path=public",
   max: env_config.db.max_pool_size,
   idleTimeoutMillis: env_config.db.idle_timeout_ms,
   connectionTimeoutMillis: env_config.db.connection_timeout_ms,
@@ -29,6 +29,11 @@ const pool = new Pool(pool_options);
 
 pool.on("error", (err) => {
   console.error("Unexpected error on idle PostgreSQL client:", err);
+});
+
+pool.on("connect", (client) => {
+  client.query("SET search_path TO public");
+  console.log(`Connected to PostgreSQL Database: ${client.database}`);
 });
 
 export const query = (text, params) => pool.query(text, params);
